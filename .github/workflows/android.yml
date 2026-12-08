@@ -25,6 +25,8 @@ jobs:
         with:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Build and check
@@ -70,6 +72,8 @@ jobs:
         with:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Test and lint without generating an APK
         run: ./gradlew --no-daemon testDebugUnitTest lintDebug
