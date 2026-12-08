@@ -1,46 +1,14 @@
 import SwiftUI
 
-struct EstateRecordsView: View {
-    @ObservedObject private var estate = EstateReferenceStore.shared
-    var body: some View {
-        List {
-            if let reference = estate.reference {
-                ForEach(reference.sections) { table in
-                    NavigationLink(table.title) { EstateRecordTableView(table: table) }
-                }
-            } else { Text("No estate data imported. Open Settings → Estate Data Management.") }
-        }
-        .estateScreen().navigationTitle("All Estate Records")
-    }
-}
-
-struct EstateRecordTableView: View {
-    let table: EstateReferenceTable
-    var body: some View {
-        List {
-            if table.rows.isEmpty { Text("Pending verified records") }
-            ForEach(table.rows.indices, id: \.self) { index in
-                Section {
-                    ForEach(table.columns.indices, id: \.self) { column in
-                        LabeledContent(table.columns[column],
-                            value: column < table.rows[index].count ? (table.rows[index][column]?.text ?? "Pending") : "Pending")
-                    }
-                }
-            }
-        }
-        .estateScreen().navigationTitle(table.title)
-    }
-}
-
 struct FieldDetailsView: View {
     @ObservedObject private var estate = EstateReferenceStore.shared
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                GroupBox("Field Dashboard") {
+                GroupBox("Field Overview") {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Fields available: " + (estate.reference == nil ? "Pending" : String(estateFieldCodes(estate.reference).count)))
-                        Text("Basic field profiles · area, palms, planting and age records")
+                        Text("Planting, maturity, area, palm population, terrain, soil and average bunch weight")
                         Text("Choose a field for its basic information. Crop and harvesting records are under Crop Production.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -80,7 +48,7 @@ struct FieldDetailsView: View {
                                         }
                                     }
                                 }
-                                Text("Basic records for this field only. Crop, harvesting and productivity records are under Crop Production.")
+                                Text("Field information and imported source records. Production and upkeep are maintained in their respective tabs.")
                                     .font(.footnote)
                             }.estateScreen().navigationTitle(code)
                         } label: {
@@ -94,35 +62,6 @@ struct FieldDetailsView: View {
             }.padding()
         }
         .estateScreen().navigationTitle("Field Details").navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-    }
-}
-
-struct UpkeepCultivationView: View {
-    @ObservedObject private var estate = EstateReferenceStore.shared
-    var body: some View {
-        let manuring = EstateDashboardData(reference: estate.reference, today: Date()).operationalCards[3]
-        List {
-            Section("Upkeep and Cultivation Dashboard") {
-                LabeledContent("Weeding progress", value: "Pending")
-                LabeledContent("Manuring progress", value: manuring.rows[0][1] + " %")
-                Text(manuring.note).font(.footnote).foregroundStyle(.secondary)
-                LabeledContent("Pest and Disease", value: "Pending")
-            }
-            Section("Major Upkeep Work") {
-                LabeledContent("Weeding", value: "Pending")
-                LabeledContent("Manuring", value: manuring.rows[0][1] + " %")
-                LabeledContent("Pest and Disease", value: "Pending")
-                LabeledContent("Water Management", value: "Pending")
-                LabeledContent("Road Management", value: "Pending")
-                LabeledContent("Others", value: "Pending")
-            }
-            Section {
-                Text("Upkeep records are shown at estate level. Imported field profiles are not presented as field-level upkeep activity.")
-                Text("Crop production activities are recorded under Crop Production.")
-            }
-        }
-        .estateScreen().navigationTitle("Upkeep and Cultivation").navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }
 }

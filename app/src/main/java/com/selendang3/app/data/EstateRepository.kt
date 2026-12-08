@@ -1,31 +1,38 @@
 package com.selendang3.app.data
 
 import android.content.Context
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 
-/**
- * Android entry point for persisted estate records.
- *
- * The schema-v2 snapshot remains the authoritative report source. This façade
- * intentionally does not change import/restore transactions or add competing
- * field/report tables. Callers needing a validated import must continue using
- * the existing import flow until its transaction is moved here separately.
- */
-class EstateRepository internal constructor(private val dao: EstateDao) {
-    fun observeSnapshot(): Flow<EstateSnapshot?> = dao.observeSnapshot()
-    fun observeFields(): Flow<List<EstateField>> = dao.observeFields()
-    fun observeSyncState(): Flow<SyncState?> = dao.observeSync()
+/** Keep the raw snapshot recoverable even if a stored document cannot be parsed. */
+data class EstateReadState(val snapshot: EstateSnapshot? = null, val update: EstatePackage? = null,
+    val error: String? = null)
+fun readEstateSnapshot(snapshot: EstateSnapshot?): EstateReadState {
+    if (snapshot == null) return EstateReadState()
+    return try { EstateReadState(snapshot, EstatePackages.parse(snapshot.content)) }
+    catch (failure: Exception) { EstateReadState(snapshot, error = "Saved estate data could not be read. Review a backup or import a valid estate file. The original data is retained.") }
+}
 
-    suspend fun currentSnapshot(): EstateSnapshot? = dao.currentSnapshot()
-    suspend fun previousSnapshot(): EstateSnapshot? = dao.previousSnapshot()
-
+class EstateRepository private constructor(private val db: EstateDatabase) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val state: StateFlow<EstateReadState> = db.estateDao().observeSnapshot()
+        .mapLatest { snapshot -> withContext(Dispatchers.Default) { readEstateSnapshot(snapshot) } }
+        .catch { failure ->
+            if (failure is CancellationException) throw failure
+            emit(EstateReadState(error = "Estate storage is unavailable. Retry after reopening the app."))
+        }.stateIn(scope, SharingStarted.WhileSubscribed(5000), EstateReadState())
+    fun observeSnapshot(): Flow<EstateSnapshot?> = db.estateDao().observeSnapshot()
+    fun observeFields(): Flow<List<EstateField>> = db.estateDao().observeFields()
+    fun observeSyncState(): Flow<SyncState?> = db.estateDao().observeSync()
+    suspend fun currentSnapshot(): EstateSnapshot? = db.estateDao().currentSnapshot()
+    suspend fun previousSnapshot() = db.estateDao().previousSnapshot()
+    suspend fun apply(update: EstatePackage, source: String, expectedJson: String?) =
+        EstateUpdates(db).apply(update, source, expectedJson, checkExpected = true)
+    suspend fun restore(expectedJson: String, backupJson: String) = EstateUpdates(db).restore(expectedJson, backupJson)
     companion object {
         @Volatile private var instance: EstateRepository? = null
-
         fun get(context: Context): EstateRepository = instance ?: synchronized(this) {
-            instance ?: EstateRepository(
-                EstateDatabase.get(context.applicationContext).estateDao()
-            ).also { instance = it }
+            instance ?: EstateRepository(EstateDatabase.get(context.applicationContext)).also { instance = it }
         }
     }
 }
