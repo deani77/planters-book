@@ -5,10 +5,10 @@ struct FieldDetailsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                GroupBox("Field Dashboard") {
+                GroupBox("Field Overview") {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Fields available: " + (estate.reference == nil ? "Pending" : String(estateFieldCodes(estate.reference).count)))
-                        Text("Basic field profiles · area, palms, planting and age records")
+                        Text("Planting, maturity, area, palm population, terrain, soil and average bunch weight")
                         Text("Choose a field for its basic information. Crop and harvesting records are under Crop Production.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -48,7 +48,7 @@ struct FieldDetailsView: View {
                                         }
                                     }
                                 }
-                                Text("Basic records for this field only. Crop, harvesting and productivity records are under Crop Production.")
+                                Text("Field information and imported source records. Production and upkeep are maintained in their respective tabs.")
                                     .font(.footnote)
                             }.estateScreen().navigationTitle(code)
                         } label: {
