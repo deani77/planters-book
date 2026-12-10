@@ -278,6 +278,30 @@ struct EstateDashboardData {
         return "YTD through " + report.reportDate + " · Applied mt / annual programme mt"
     }
 
+    private func dashboardCropYtd(year: Int, month: Int, calendar: Calendar, formatter: DateFormatter)
+        -> (yield: Double?, budgetProgress: Double?, period: String) {
+        let savedSummary = reference?.yph
+        let summary = savedSummary.flatMap { $0.reportingYear == year ? $0 : nil }
+        func progress(_ tonnes: Double?) -> Double? {
+            guard let tonnes, let budget = nonnegative(summary?.fullYearBudgetTonnes), budget > 0 else { return nil }
+            return nonnegative(tonnes / budget * 100)
+        }
+        if let report = reference?.cropProductionReport, let date = reportDate(report.reportDate),
+           calendar.component(.year, from: date) == year {
+            let tonnes = nonnegative(report.totals.sentToMillYtdMt)
+            let area = nonnegative(report.totals.areaHa)
+            let yield: Double?
+            if let tonnes, let area, area > 0 { yield = nonnegative(tonnes / area) } else { yield = nil }
+            return (yield, progress(tonnes), "YTD through " + report.reportDate)
+        }
+        if let source = summary, (1...month).contains(source.throughMonth),
+           source.matureAreaHa.isFinite, source.matureAreaHa > 0, let tonnes = nonnegative(source.actualYtdTonnes),
+           let cutoff = calendar.date(from: DateComponents(year: year, month: source.throughMonth, day: 1)) {
+            return (nonnegative(tonnes / source.matureAreaHa), progress(tonnes), "YTD through " + formatter.string(from: cutoff))
+        }
+        return (nil, nil, "YTD " + String(year))
+    }
+
     // Sparse daily drafts are not substituted for complete estate monthly totals.
     var homeRows: [EstateDashboardPanel] {
         var calendar = Calendar(identifier: .gregorian)
@@ -289,17 +313,7 @@ struct EstateDashboardData {
         formatter.calendar = calendar; formatter.timeZone = calendar.timeZone
         formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "MMM yyyy"
         let previous = calendar.date(byAdding: .month, value: -1, to: calendar.date(from: calendar.dateComponents([.year, .month], from: today))!)!
-        var ytd: Double?, annualBudgetProgress: Double?, yieldPeriod = "YTD " + String(year)
-        if let source = reference?.yph, source.reportingYear == year,
-           (1...month).contains(source.throughMonth), source.matureAreaHa.isFinite, source.matureAreaHa > 0,
-           let tonnes = source.actualYtdTonnes, tonnes.isFinite, tonnes >= 0 {
-            ytd = tonnes / source.matureAreaHa
-            if let budget = source.fullYearBudgetTonnes, budget.isFinite, budget > 0 {
-                let percent = tonnes / budget * 100
-                if percent.isFinite { annualBudgetProgress = percent }
-            }
-            yieldPeriod = "YTD through " + formatter.string(from: calendar.date(from: DateComponents(year: year, month: source.throughMonth, day: 1))!)
-        }
+        let cropYtd = dashboardCropYtd(year: year, month: month, calendar: calendar, formatter: formatter)
         let costPeriod = period("FFB cost YTD reporting period")
         let costValid = costPeriod != nil && costPeriod!.hasPrefix(String(year) + "-") && costPeriod! <= current &&
             overview("FFB cost budget year") == String(year)
@@ -312,8 +326,8 @@ struct EstateDashboardData {
         return [
             EstateDashboardPanel(title: "Crop data · t/ha", headers: [], rows: [],
                 note: formatter.string(from: previous) + ": " + Self.number(nonnegative(previousCrop?.totals.sentToMillMtdMtPerHa)) + " · " + formatter.string(from: today) + " MTD: " + Self.number(nonnegative(currentCrop?.totals.sentToMillMtdMtPerHa)) + "\n" +
-                    yieldPeriod + ": " + Self.number(ytd) + "\nYTD vs Year Budget: " +
-                    (annualBudgetProgress.map { Self.number($0) + "%" } ?? "Pending")),
+                    cropYtd.period + ": " + Self.number(cropYtd.yield) + "\nYTD vs Year Budget: " +
+                    (cropYtd.budgetProgress.map { Self.number($0) + "%" } ?? "Pending")),
             EstateDashboardPanel(title: "Upkeep and Manuring · %", headers: [], rows: [],
                 note: "Weeding: Pending · Manuring: " + (manuringProgress.map { Self.number($0) + "%" } ?? "Pending")),
             EstateDashboardPanel(title: "Estate cost · Actual YTD · RM/tonne", headers: [], rows: [],
@@ -331,17 +345,7 @@ struct EstateDashboardData {
         let formatter = DateFormatter()
         formatter.calendar = calendar; formatter.timeZone = calendar.timeZone
         formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "MMM yyyy"
-        var ytd: Double?, annualBudgetProgress: Double?, yieldPeriod = "YTD " + String(year)
-        if let source = reference?.yph, source.reportingYear == year,
-           (1...month).contains(source.throughMonth), source.matureAreaHa.isFinite, source.matureAreaHa > 0,
-           let tonnes = source.actualYtdTonnes, tonnes.isFinite, tonnes >= 0 {
-            ytd = tonnes / source.matureAreaHa
-            if let budget = source.fullYearBudgetTonnes, budget.isFinite, budget > 0 {
-                let percent = tonnes / budget * 100
-                if percent.isFinite { annualBudgetProgress = percent }
-            }
-            yieldPeriod = "YTD through " + formatter.string(from: calendar.date(from: DateComponents(year: year, month: source.throughMonth, day: 1))!)
-        }
+        let cropYtd = dashboardCropYtd(year: year, month: month, calendar: calendar, formatter: formatter)
         let costPeriod = period("FFB cost YTD reporting period")
         let costValid = costPeriod != nil && costPeriod!.hasPrefix(String(year) + "-") && costPeriod! <= current &&
             overview("FFB cost budget year") == String(year)
@@ -355,9 +359,9 @@ struct EstateDashboardData {
             EstateDashboardPanel(title: "Crop Production", headers: [], rows: [
                 [formatter.string(from: calendar.date(byAdding: .month, value: -1, to: today)!), Self.number(nonnegative(previousCrop?.totals.sentToMillMtdMtPerHa)), "mt/ha"],
                 [formatter.string(from: today) + " MTD", Self.number(nonnegative(currentCrop?.totals.sentToMillMtdMtPerHa)), "mt/ha"],
-                ["Actual YTD", Self.number(ytd), "mt/ha"],
-                ["YTD / Year Budget", Self.number(annualBudgetProgress), "%"]
-            ], note: yieldPeriod + (currentCrop.map { " · MTD through " + $0.reportDate } ?? "")),
+                ["Actual YTD", Self.number(cropYtd.yield), "mt/ha"],
+                ["YTD / Year Budget", Self.number(cropYtd.budgetProgress), "%"]
+            ], note: cropYtd.period + (currentCrop.map { " · MTD through " + $0.reportDate } ?? "")),
             EstateDashboardPanel(title: "Harvesting Coverage", headers: [], rows: [
                 ["Hectare Completed", Self.number(nonnegative(currentCrop?.totals.hectaresMtd)), "ha"],
                 ["Completed rounds", Self.number(nonnegative(currentCrop?.totals.roundsMtd)), "rounds"]

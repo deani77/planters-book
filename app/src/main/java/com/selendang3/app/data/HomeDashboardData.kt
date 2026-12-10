@@ -15,23 +15,13 @@ fun homeDashboardRows(update: EstatePackage?, today: LocalDate): List<HomeDashbo
     fun label(period: YearMonth) = period.format(monthFormat)
     fun number(value: Double?) = value?.takeIf { it.isFinite() && it >= 0 }
         ?.let { String.format(Locale.US, "%.2f", it) } ?: "Pending"
-    val yph = update?.yph?.takeIf {
-        it.reportingYear == today.year && it.throughMonth in 1..12 &&
-            YearMonth.of(it.reportingYear, it.throughMonth) <= month &&
-            it.matureAreaHa.isFinite() && it.matureAreaHa > 0
-    }
-    val annualBudgetProgress = yph?.let { source ->
-        val actual = source.actualYtdTonnes?.takeIf { it.isFinite() && it >= 0 } ?: return@let null
-        val budget = source.fullYearBudgetTonnes?.takeIf { it.isFinite() && it > 0 } ?: return@let null
-        (actual / budget * 100).takeIf { it.isFinite() }
-    }
-    val yieldPeriod = yph?.let { "YTD through " + label(YearMonth.of(it.reportingYear, it.throughMonth)) } ?: "YTD " + today.year
+    val ytd = DashboardYtd(update, today, reports)
     val costs = estateFfbCosts(update)?.takeIf { it.actualPeriod.year == today.year && it.actualPeriod <= month }
     return listOf(
         HomeDashboardRow("Crop Data · mt/ha",
             label(month.minusMonths(1)) + ": " + number(reports.previousYield) + " · " + label(month) + " MTD: " + number(reports.current("sentToMillMtdMtPerHa")) + "\n" +
-                yieldPeriod + ": " + number(yph?.actualYtdYph) + "\nYTD vs Year Budget: " +
-                (annualBudgetProgress?.let { number(it) + "%" } ?: "Pending")),
+                ytd.period + ": " + number(ytd.yieldPerHa) + "\nYTD vs Year Budget: " +
+                (ytd.annualBudgetProgress?.let { number(it) + "%" } ?: "Pending")),
         HomeDashboardRow("Upkeep and Manuring · %",
             "Weeding: Pending · Manuring: " + (reports.manuringProgress?.let { number(it) + "%" } ?: "Pending")),
         HomeDashboardRow("Estate Cost · Actual YTD · RM/mt",
@@ -51,25 +41,15 @@ fun operationalDashboardCards(update: EstatePackage?, today: LocalDate): List<Op
     fun label(period: YearMonth) = period.format(monthFormat)
     fun number(value: Double?) = value?.takeIf { it.isFinite() && it >= 0 }
         ?.let { String.format(Locale.US, "%.2f", it) } ?: "Pending"
-    val yph = update?.yph?.takeIf {
-        it.reportingYear == today.year && it.throughMonth in 1..12 &&
-            YearMonth.of(it.reportingYear, it.throughMonth) <= month &&
-            it.matureAreaHa.isFinite() && it.matureAreaHa > 0
-    }
-    val annualBudgetProgress = yph?.let { source ->
-        val actual = source.actualYtdTonnes?.takeIf { it.isFinite() && it >= 0 } ?: return@let null
-        val budget = source.fullYearBudgetTonnes?.takeIf { it.isFinite() && it > 0 } ?: return@let null
-        (actual / budget * 100).takeIf { it.isFinite() }
-    }
-    val yieldPeriod = yph?.let { "YTD through " + label(YearMonth.of(it.reportingYear, it.throughMonth)) } ?: "YTD " + today.year
+    val ytd = DashboardYtd(update, today, reports)
     val costs = estateFfbCosts(update)?.takeIf { it.actualPeriod.year == today.year && it.actualPeriod <= month }
     return listOf(
         OperationalCard("Crop Production", listOf(
             OperationalMetric(label(month.minusMonths(1)), number(reports.previousYield), "mt/ha"),
             OperationalMetric(label(month) + " MTD", number(reports.current("sentToMillMtdMtPerHa")), "mt/ha"),
-            OperationalMetric("Actual YTD", number(yph?.actualYtdYph), "mt/ha"),
-            OperationalMetric("YTD / Year Budget", number(annualBudgetProgress), "%")
-        ), yieldPeriod + (reports.cropDate?.let { " · MTD through $it" } ?: "")),
+            OperationalMetric("Actual YTD", number(ytd.yieldPerHa), "mt/ha"),
+            OperationalMetric("YTD / Year Budget", number(ytd.annualBudgetProgress), "%")
+        ), ytd.period + (reports.cropDate?.let { " · MTD through $it" } ?: "")),
         OperationalCard("Harvesting Coverage", listOf(
             OperationalMetric("Hectare Completed", number(reports.current("hectaresMtd")), "ha"),
             OperationalMetric("Completed rounds", number(reports.current("roundsMtd")), "rounds")
@@ -96,6 +76,31 @@ fun operationalDashboardCards(update: EstatePackage?, today: LocalDate): List<Op
     )
 }
 
+private class DashboardYtd(update: EstatePackage?, today: LocalDate, reports: OperationalReports) {
+    private val reportDate = reports.ytdDate
+    private val month = YearMonth.from(today)
+    private val currentYearSummary = update?.yph?.takeIf { it.reportingYear == today.year }
+    private val fallback = currentYearSummary?.takeIf {
+        it.throughMonth in 1..12 && YearMonth.of(today.year, it.throughMonth) <= month &&
+            it.matureAreaHa.isFinite() && it.matureAreaHa > 0
+    }
+    private val tonnes = if (reportDate != null) reports.ytd("sentToMillYtdMt") else
+        fallback?.actualYtdTonnes?.takeIf { it.isFinite() && it >= 0 }
+    val yieldPerHa = if (reportDate != null) {
+        val area = reports.ytd("areaHa")?.takeIf { it > 0 }
+        if (tonnes != null && area != null) (tonnes / area).takeIf { it.isFinite() } else null
+    } else fallback?.actualYtdYph
+    val annualBudgetProgress = tonnes?.let { actual ->
+        val budget = currentYearSummary?.fullYearBudgetTonnes?.takeIf { it.isFinite() && it > 0 } ?: return@let null
+        (actual / budget * 100).takeIf { it.isFinite() }
+    }
+    val period = reportDate?.let { "YTD through $it" } ?: fallback?.let {
+        val cutoff = YearMonth.of(today.year, it.throughMonth)
+            .format(DateTimeFormatter.ofPattern("MMM uuuu", Locale.ENGLISH))
+        "YTD through $cutoff"
+    } ?: "YTD ${today.year}"
+}
+
 private class OperationalReports(update: EstatePackage?, private val today: LocalDate) {
     private val root = update?.json?.takeIf { it.isNotBlank() }?.let { runCatching { JSONObject(it) }.getOrNull() }
     private fun date(report: JSONObject?): LocalDate? {
@@ -105,6 +110,9 @@ private class OperationalReports(update: EstatePackage?, private val today: Loca
     private fun number(report: JSONObject?, key: String): Double? = (report?.opt(key) as? Number)?.toDouble()?.takeIf { it.isFinite() && it >= 0 }
     private val crop = root?.optJSONObject("cropProductionReport")?.takeIf { date(it)?.let { d -> YearMonth.from(d) == YearMonth.from(today) } == true }
     val cropDate: LocalDate? get() = date(crop)
+    private val ytdCrop = root?.optJSONObject("cropProductionReport")?.takeIf { date(it)?.year == today.year }
+    val ytdDate: LocalDate? get() = date(ytdCrop)
+    fun ytd(key: String): Double? = number(ytdCrop?.optJSONObject("totals"), key)
     fun current(key: String): Double? = number(crop?.optJSONObject("totals"), key)
     val previousYield: Double? get() {
         val end = YearMonth.from(today).minusMonths(1).atEndOfMonth()
