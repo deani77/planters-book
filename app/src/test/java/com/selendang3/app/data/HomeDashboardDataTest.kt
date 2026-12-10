@@ -94,5 +94,30 @@ class HomeDashboardDataTest {
         val future = operationalDashboardCards(input, LocalDate.of(2026, 8, 1))
         assertEquals("Pending", future[3].metrics.single().value)
     }
-}
 
+    @Test fun datedReportDrivesYtdWithoutChangingMtdOrFallbackRules() {
+        val december = LocalDate.of(2026, 12, 8)
+        data class Case(val date: String, val tonnes: String, val area: String,
+                        val cutoff: String, val yieldPerHa: String, val progress: String, val mtd: String)
+        val cases = listOf(
+            Case("2026-12-06", "28000", "2000", "2026-12-06", "14.00", "93.33", "1.25"),
+            Case("2026-11-29", "27000", "1000", "2026-11-29", "27.00", "90.00", "Pending"),
+            Case("2026-12-06", "0", "1000", "2026-12-06", "0.00", "0.00", "1.25"),
+            Case("2026-12-06", "null", "1000", "2026-12-06", "Pending", "Pending", "1.25"),
+            Case("2026-12-06", "28000", "0", "2026-12-06", "Pending", "93.33", "1.25"),
+            Case("2026-12-09", "28000", "1000", "Sep 2026", "25.00", "83.33", "Pending"),
+            Case("2025-12-31", "28000", "1000", "Sep 2026", "25.00", "83.33", "Pending")
+        )
+        for (c in cases) {
+            val json = """{"cropProductionReport":{"reportDate":"${c.date}","totals":{
+                "sentToMillYtdMt":${c.tonnes},"areaHa":${c.area},"sentToMillMtdMtPerHa":1.25}}}"""
+            val input = fixture().copy(json = json)
+            val card = operationalDashboardCards(input, december).first()
+            val home = homeDashboardRows(input, december).first()
+            assertTrue(card.period.startsWith("YTD through ${c.cutoff}"))
+            assertEquals(listOf(c.mtd, c.yieldPerHa, c.progress), card.metrics.drop(1).map { it.value })
+            assertTrue(home.detail.contains("YTD through ${c.cutoff}: ${c.yieldPerHa}"))
+            assertTrue(home.detail.endsWith(if (c.progress == "Pending") "Pending" else "${c.progress}%"))
+        }
+    }
+}

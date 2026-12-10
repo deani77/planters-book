@@ -105,6 +105,33 @@ precondition(zeroActual.hasSuffix("YTD vs Year Budget: 0.00%"))
 precondition(aboveAnnual.hasSuffix("YTD vs Year Budget: 200.00%"))
 print("Annual crop budget achievement checks passed")
 
+let decemberCutoff = ISO8601DateFormatter().date(from:"2026-12-08T00:00:00Z")!
+func verifyReportYtd(_ date: String, tonnes: Any, area: Any, cutoff: String, yield: String,
+                     progress: String, mtd: String) throws {
+    var input = fixture
+    input["cropProductionReport"] = ["reportDate": date, "totals": [
+        "sentToMillYtdMt": tonnes, "areaHa": area, "sentToMillMtdMtPerHa": 1.25
+    ]] as [String: Any]
+    let reference = try EstateReference.parse(JSONSerialization.data(withJSONObject: input))
+    let model = EstateDashboardData(reference: reference, today: decemberCutoff)
+    let home = model.homeRows[0].note
+    let card = model.operationalCards[0]
+    precondition(home.contains("YTD through \(cutoff): \(yield)"))
+    precondition(home.hasSuffix(progress == "Pending" ? "Pending" : progress + "%"))
+    precondition(card.note.hasPrefix("YTD through " + cutoff))
+    precondition(card.rows.dropFirst().map { $0[1] } == [mtd, yield, progress])
+}
+try verifyReportYtd("2026-12-06", tonnes: 28000, area: 2000, cutoff: "2026-12-06", yield: "14.00", progress: "93.33", mtd: "1.25")
+try verifyReportYtd("2026-11-29", tonnes: 27000, area: 1000, cutoff: "2026-11-29", yield: "27.00", progress: "90.00", mtd: "Pending")
+try verifyReportYtd("2026-12-06", tonnes: 0, area: 1000, cutoff: "2026-12-06", yield: "0.00", progress: "0.00", mtd: "1.25")
+try verifyReportYtd("2026-12-06", tonnes: NSNull(), area: 1000, cutoff: "2026-12-06", yield: "Pending", progress: "Pending", mtd: "1.25")
+try verifyReportYtd("2026-12-06", tonnes: 28000, area: 0, cutoff: "2026-12-06", yield: "Pending", progress: "93.33", mtd: "1.25")
+try verifyReportYtd("2026-12-06", tonnes: 28000, area: "invalid", cutoff: "2026-12-06", yield: "Pending", progress: "93.33", mtd: "1.25")
+try verifyReportYtd("2026-12-09", tonnes: 28000, area: 1000, cutoff: "Sep 2026", yield: "25.00", progress: "83.33", mtd: "Pending")
+try verifyReportYtd("2025-12-31", tonnes: 28000, area: 1000, cutoff: "Sep 2026", yield: "25.00", progress: "83.33", mtd: "Pending")
+print("Dashboard report YTD source and cutoff checks passed")
+
+
 precondition(estateFieldCodes(homeReference) == ["A", "B"])
 let fieldA = estateFieldTables(homeReference, code: "A")
 precondition(Set(fieldA.map(\.id)) == Set(["Field Overview", "ages"]))

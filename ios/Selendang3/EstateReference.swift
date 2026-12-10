@@ -83,12 +83,30 @@ struct EstateCropReport: Decodable {
     let totals: EstateCropTotals
 }
 struct EstateCropTotals: Decodable {
+    let areaHa: Double?
+    let sentToMillYtdMt: Double?
     let sentToMillMtdMtPerHa: Double?
     let hectaresToday: Double?
     let hectaresMtd: Double?
     let roundsMtd: Double?
     let mtPerHarvesterDayMtd: Double?
     let haPerHarvesterDayMtd: Double?
+
+    private enum CodingKeys: String, CodingKey {
+        case areaHa, sentToMillYtdMt, sentToMillMtdMtPerHa, hectaresToday, hectaresMtd, roundsMtd, mtPerHarvesterDayMtd, haPerHarvesterDayMtd
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        areaHa = try? values.decode(Double.self, forKey: .areaHa)
+        sentToMillYtdMt = try? values.decode(Double.self, forKey: .sentToMillYtdMt)
+        sentToMillMtdMtPerHa = try values.decodeIfPresent(Double.self, forKey: .sentToMillMtdMtPerHa)
+        hectaresToday = try values.decodeIfPresent(Double.self, forKey: .hectaresToday)
+        hectaresMtd = try values.decodeIfPresent(Double.self, forKey: .hectaresMtd)
+        roundsMtd = try values.decodeIfPresent(Double.self, forKey: .roundsMtd)
+        mtPerHarvesterDayMtd = try values.decodeIfPresent(Double.self, forKey: .mtPerHarvesterDayMtd)
+        haPerHarvesterDayMtd = try values.decodeIfPresent(Double.self, forKey: .haPerHarvesterDayMtd)
+    }
 }
 struct EstateManuringReport: Decodable {
     let reportDate: String
