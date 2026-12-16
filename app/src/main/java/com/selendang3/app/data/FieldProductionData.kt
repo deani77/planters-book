@@ -10,6 +10,9 @@ import java.util.Locale
 fun cropProductionFieldCodes(update: EstatePackage?): List<String> =
     (estateFieldCodes(update) + cropHistoryFields(update).map { it.code }).distinct().sorted()
 
+fun fieldPerformanceGroups(summary: FieldCropSummary?): List<FieldCropSummaryGroup> =
+    summary?.groups.orEmpty().filter { it.title in listOf("Field Profile", "Crop Budget and Actual") }
+
 fun fieldHarvestingGroups(summary: FieldCropSummary?): List<FieldCropSummaryGroup> =
     summary?.groups.orEmpty().filter { it.title in listOf("Harvesting", "Harvester Productivity") }
 
