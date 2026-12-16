@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.selendang3.app"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = "com.deani77.plantersbook"
         minSdk = 26
