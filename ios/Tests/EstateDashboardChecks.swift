@@ -122,6 +122,8 @@ func verifyReportYtd(_ date: String, tonnes: Any, area: Any, cutoff: String, yie
     precondition(card.rows.dropFirst().map { $0[1] } == [mtd, yield, progress])
 }
 try verifyReportYtd("2026-12-06", tonnes: 28000, area: 2000, cutoff: "2026-12-06", yield: "14.00", progress: "93.33", mtd: "1.25")
+try verifyReportYtd("2026-08-31", tonnes: 20000, area: 1000, cutoff: "Sep 2026", yield: "25.00", progress: "83.33", mtd: "Pending")
+try verifyReportYtd("2026-09-15", tonnes: 20000, area: 1000, cutoff: "2026-09-15", yield: "20.00", progress: "66.67", mtd: "Pending")
 try verifyReportYtd("2026-11-29", tonnes: 27000, area: 1000, cutoff: "2026-11-29", yield: "27.00", progress: "90.00", mtd: "Pending")
 try verifyReportYtd("2026-12-06", tonnes: 0, area: 1000, cutoff: "2026-12-06", yield: "0.00", progress: "0.00", mtd: "1.25")
 try verifyReportYtd("2026-12-06", tonnes: NSNull(), area: 1000, cutoff: "2026-12-06", yield: "Pending", progress: "Pending", mtd: "1.25")

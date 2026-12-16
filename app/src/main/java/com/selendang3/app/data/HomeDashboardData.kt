@@ -77,12 +77,16 @@ fun operationalDashboardCards(update: EstatePackage?, today: LocalDate): List<Op
 }
 
 private class DashboardYtd(update: EstatePackage?, today: LocalDate, reports: OperationalReports) {
-    private val reportDate = reports.ytdDate
     private val month = YearMonth.from(today)
     private val currentYearSummary = update?.yph?.takeIf { it.reportingYear == today.year }
     private val fallback = currentYearSummary?.takeIf {
         it.throughMonth in 1..12 && YearMonth.of(today.year, it.throughMonth) <= month &&
             it.matureAreaHa.isFinite() && it.matureAreaHa > 0
+    }
+    // Compare eligible months first. A same-month crop report supplies the exact cutoff.
+    private val reportDate = reports.ytdDate?.takeUnless { date ->
+        fallback != null && fallback.throughMonth > date.monthValue &&
+            fallback.actualYtdTonnes?.let { it.isFinite() && it >= 0 } == true
     }
     private val tonnes = if (reportDate != null) reports.ytd("sentToMillYtdMt") else
         fallback?.actualYtdTonnes?.takeIf { it.isFinite() && it >= 0 }

@@ -286,18 +286,22 @@ struct EstateDashboardData {
             guard let tonnes, let budget = nonnegative(summary?.fullYearBudgetTonnes), budget > 0 else { return nil }
             return nonnegative(tonnes / budget * 100)
         }
-        if let report = reference?.cropProductionReport, let date = reportDate(report.reportDate),
-           calendar.component(.year, from: date) == year {
+        // Compare eligible months first. A same-month crop report supplies the exact cutoff.
+        let reportMonth = reference?.cropProductionReport.flatMap { report -> Int? in
+            guard let date = reportDate(report.reportDate), calendar.component(.year, from: date) == year else { return nil }
+            return calendar.component(.month, from: date)
+        } ?? 0
+        if let source = summary, source.throughMonth > reportMonth, (1...month).contains(source.throughMonth),
+           source.matureAreaHa.isFinite, source.matureAreaHa > 0, let tonnes = nonnegative(source.actualYtdTonnes),
+           let cutoff = calendar.date(from: DateComponents(year: year, month: source.throughMonth, day: 1)) {
+            return (nonnegative(tonnes / source.matureAreaHa), progress(tonnes), "YTD through " + formatter.string(from: cutoff))
+        }
+        if let report = reference?.cropProductionReport, reportMonth > 0 {
             let tonnes = nonnegative(report.totals.sentToMillYtdMt)
             let area = nonnegative(report.totals.areaHa)
             let yield: Double?
             if let tonnes, let area, area > 0 { yield = nonnegative(tonnes / area) } else { yield = nil }
             return (yield, progress(tonnes), "YTD through " + report.reportDate)
-        }
-        if let source = summary, (1...month).contains(source.throughMonth),
-           source.matureAreaHa.isFinite, source.matureAreaHa > 0, let tonnes = nonnegative(source.actualYtdTonnes),
-           let cutoff = calendar.date(from: DateComponents(year: year, month: source.throughMonth, day: 1)) {
-            return (nonnegative(tonnes / source.matureAreaHa), progress(tonnes), "YTD through " + formatter.string(from: cutoff))
         }
         return (nil, nil, "YTD " + String(year))
     }

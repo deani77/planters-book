@@ -101,6 +101,8 @@ class HomeDashboardDataTest {
                         val cutoff: String, val yieldPerHa: String, val progress: String, val mtd: String)
         val cases = listOf(
             Case("2026-12-06", "28000", "2000", "2026-12-06", "14.00", "93.33", "1.25"),
+            Case("2026-08-31", "20000", "1000", "Sep 2026", "25.00", "83.33", "Pending"),
+            Case("2026-09-15", "20000", "1000", "2026-09-15", "20.00", "66.67", "Pending"),
             Case("2026-11-29", "27000", "1000", "2026-11-29", "27.00", "90.00", "Pending"),
             Case("2026-12-06", "0", "1000", "2026-12-06", "0.00", "0.00", "1.25"),
             Case("2026-12-06", "null", "1000", "2026-12-06", "Pending", "Pending", "1.25"),
