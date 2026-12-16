@@ -144,6 +144,9 @@ struct FieldCropSummary {
     let note: String
     let crewNote: String
     let groups: [FieldCropSummaryGroup]
+    var reportGroups: [FieldCropSummaryGroup] {
+        groups.filter { $0.title != "Average Bunch Weight" }
+    }
 }
 extension CropProductionTableData {
     private func abwSummary(code: String) -> FieldCropSummaryGroup {
