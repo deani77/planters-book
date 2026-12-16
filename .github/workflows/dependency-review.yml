@@ -29,7 +29,7 @@ jobs:
         with:
           cache-provider: basic
       - name: Install Android SDK platform
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        run: sdkmanager 'platforms;android-37.1' 'build-tools;35.0.0'
       - name: Resolve release runtime dependencies only
         shell: bash
         run: |
