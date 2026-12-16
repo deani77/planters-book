@@ -51,3 +51,20 @@ dependencies {
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
+
+// Patch the affected transitive tooling versions without changing Android Guava
+// or overriding newer versions selected by future toolchain updates.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        when ("${requested.group}:${requested.name}:${requested.version}") {
+            "org.bouncycastle:bcprov-jdk18on:1.80.2" -> {
+                useVersion("1.85")
+                because("CVE-2026-8763 and CVE-2026-13506")
+            }
+            "com.google.guava:guava:33.2.1-jre", "com.google.guava:guava:33.4.0-jre" -> {
+                useVersion("33.7.2-jre")
+                because("CVE-2026-102554")
+            }
+        }
+    }
+}
