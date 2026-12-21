@@ -57,7 +57,7 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
 configurations.configureEach {
     resolutionStrategy.eachDependency {
         when ("${requested.group}:${requested.name}:${requested.version}") {
-            "org.bouncycastle:bcprov-jdk18on:1.80.2" -> {
+            "org.bouncycastle:bcprov-jdk18on:1.87" -> {
                 useVersion("1.85")
                 because("CVE-2026-8763 and CVE-2026-13506")
             }
