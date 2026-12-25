@@ -59,7 +59,7 @@ fun ProductionScreen() {
 }
 
 @Composable
-private fun FieldCropReport(update: EstatePackage?, code: String, today: java.time.LocalDate, back: () -> Unit) {
+internal fun FieldCropReport(update: EstatePackage?, code: String, today: java.time.LocalDate, back: () -> Unit) {
     val summary = fieldCropSummary(update, today, code)
     val performance = fieldProductionPerformance(update, today, code)
     val monthly = fieldMonthlyProduction(update, today, code)
@@ -76,7 +76,7 @@ private fun FieldCropReport(update: EstatePackage?, code: String, today: java.ti
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("1. Field Crop Performance", style = MaterialTheme.typography.titleMedium)
                 performance.forEach { row -> Text("${row.label}: ${row.value}") }
-                summary?.groups?.filter { it.title in listOf("Field Profile", "Crop Budget and Actual") }?.forEach { group ->
+                fieldPerformanceGroups(summary).forEach { group ->
                     Text(group.title, style = MaterialTheme.typography.titleSmall)
                     group.rows.forEach { row -> Text("${row.label}: ${row.value}") }
                     if (group.note.isNotEmpty()) Text(group.note, style = MaterialTheme.typography.bodySmall)
